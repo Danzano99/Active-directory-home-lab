@@ -1,285 +1,234 @@
-# DNS Configuration and Troubleshooting — Active Directory Home Lab
+# Incident Report 005 — Stale DNS Client Cache Following an A Record Update
 
-## Project Overview
+**Project:** Active Directory Home Lab  
+**Environment:** Windows Server 2022 | Windows 11 Enterprise | VMware Workstation Pro  
+**Domain:** Turtle.local  
+**Incident Type:** DNS Resolution / Client-Side Caching  
+**Severity:** Low — Controlled Lab Exercise  
+**Status:** Resolved  
+**Root Cause:** Confirmed — Unexpired cached DNS A record
 
-This project focuses on configuring, managing, and troubleshooting DNS within a Windows Server 2022 Active Directory environment.
+---
 
-The objective was to gain practical experience with DNS administration, including forward and reverse name resolution, DNS resource records, dynamic updates, caching, and Active Directory service discovery.
+## 1. Executive Summary
 
-The project also explored how DNS supports network file sharing and Kerberos authentication within a domain environment.
+During a controlled DNS administration exercise, I simulated a server IP address change to investigate how DNS caching affects hostname resolution in a Windows Active Directory environment.
 
-All configurations and tests were performed in a virtualized home lab using VMware Workstation Pro.
+The authoritative DNS A record for `lab-fileserver.turtle.local` was changed from `192.168.41.160` to `192.168.41.170`.
 
-## Lab Environment
+After the change, direct DNS queries returned the updated address, while the Windows 11 client continued storing the previous address in its local DNS resolver cache.
+
+I investigated the discrepancy using `nslookup`, `ipconfig`, and PowerShell.
+
+The issue was resolved by clearing the Windows DNS client cache and performing a new hostname lookup.
+
+**Outcome:** The Windows 11 client successfully resolved the hostname to the updated address.
+
+## 2. Lab Environment
 
 | Component | Configuration |
 |---|---|
-| Hypervisor | VMware Workstation Pro |
 | Domain Controller | Windows Server 2022 |
-| Client | Windows 11 Enterprise |
-| Active Directory Domain | Turtle.local |
-| Domain Controller IP | 192.168.41.142 |
-| Windows 11 Client IP | 192.168.41.143 |
-| Network | 192.168.41.0/24 |
-| DNS Server | Windows Server 2022 |
-| DNS Forwarder | 192.168.41.2 |
+| Client Workstation | Windows 11 Enterprise |
+| Domain | Turtle.local |
+| DNS Server | 192.168.41.142 |
+| Client IP | 192.168.41.143 |
+| Test Hostname | lab-fileserver.turtle.local |
+| Original IP | 192.168.41.160 |
+| Updated IP | 192.168.41.170 |
+| DNS Record Type | Host (A) |
+| Configured TTL | 1 hour |
 
-The Windows Server 2022 virtual machine hosted Active Directory Domain Services (AD DS), DNS, and SMB file-sharing services.
+The DNS zone was Active Directory-integrated and hosted on the Windows Server 2022 domain controller.
 
-The Windows 11 Enterprise client was joined to Turtle.local and configured to use the domain controller as its DNS server.
+The simulated file server existed only as a DNS record. No physical or virtual machine was assigned its test IP addresses.
 
-## 1. DNS Infrastructure Configuration
+## 3. Scenario Description
 
-The existing DNS infrastructure was inspected using Windows Server DNS Manager.
+To simulate a server migration, I modified the existing `lab-fileserver.turtle.local` A record in DNS Manager.
 
-The Turtle.local forward lookup zone was configured with the following settings:
+The IP address was changed from `192.168.41.160` to `192.168.41.170`, while the TTL remained set to one hour.
 
-- **Zone Type:** Active Directory-integrated primary zone
-- **Replication Scope:** All DNS servers on domain controllers within Turtle.local
-- **Dynamic Updates:** Secure only
-- **Zone Transfers:** Disabled
+Before this modification, the Windows 11 workstation had resolved the hostname through Windows' normal hostname-resolution mechanism, causing the original address to be stored in its DNS client cache.
 
-The existing forward lookup zone contained the domain controller's DNS records, client records, and service records automatically registered by Active Directory.
+After modifying the authoritative DNS record, I compared the DNS server's response with the client-side cached information.
 
-### Reverse Lookup Zone Configuration
+**Observed discrepancy:**
 
-A reverse lookup zone was created to support IP-address-to-hostname resolution.
-
-**Configuration:**
-
-- Zone: `41.168.192.in-addr.arpa`
-- Network: `192.168.41.0/24`
-- Zone Type: Active Directory-integrated primary
-- Dynamic Updates: Secure only
-
-PTR records were manually configured for the domain controller and Windows 11 client.
-
-| IP Address | PTR Record Target |
+| Source | IP Address |
 |---|---|
-| 192.168.41.142 | win-gm5bin9rd76.turtle.local |
-| 192.168.41.143 | TestComp01.turtle.local |
+| Authoritative DNS server | 192.168.41.170 |
+| Windows 11 DNS cache | 192.168.41.160 |
 
-Reverse resolution was verified from the Windows 11 client using:
+This represented a stale DNS cache scenario in which the client retained a previously valid answer after the authoritative record had changed.
 
-```cmd
-nslookup 192.168.41.142
-nslookup 192.168.41.143
-```
+## 4. Troubleshooting and Investigation
 
-Both queries successfully returned the expected hostnames.
+### Investigation 1 — Verify the DNS record configuration
 
-## 2. DNS Resource Record Management
+**Objective:** Confirm that the A record had been updated on the DNS server.
 
-Custom A and CNAME records were created to practice hostname resolution and DNS alias management.
+I opened DNS Manager and inspected:
 
-### A Record Configuration
+`Forward Lookup Zones → Turtle.local → lab-fileserver`
 
-A test A record was created for a simulated file server.
+The record displayed the updated IPv4 address:
 
-**Hostname:** `lab-fileserver.turtle.local`
+`192.168.41.170`
 
-**Initial IP Address:** `192.168.41.150`
+**Assessment:** The DNS record had been successfully modified.
 
-The record was subsequently modified to simulate changes to a server's IP address.
+### Investigation 2 — Query the DNS server directly
 
-The final configured test address was `192.168.41.170`.
+**Objective:** Determine whether the DNS server returned the updated address.
 
-### CNAME Configuration
-
-A CNAME record was created to provide an alternate hostname for the simulated file server.
-
-| Record | Type | Target |
-|---|---|---|
-| lab-fileserver.turtle.local | A | 192.168.41.170 |
-| files.turtle.local | CNAME | lab-fileserver.turtle.local |
-
-The alias was verified from TestComp01 using:
-
-```cmd
-nslookup files.turtle.local
-```
-
-DNS successfully resolved the alias to the target hostname and its associated IP address.
-
-This exercise demonstrated how CNAME records allow administrators to maintain a consistent service name while changing the underlying host's IP address.
-
-**Note:** The test file server was represented by DNS records only. No actual machine was configured at the simulated IP addresses.
-
-## 3. DNS Cache Troubleshooting
-
-A controlled troubleshooting scenario was performed to demonstrate how stale DNS records can affect client name resolution.
-
-### Scenario
-
-The simulated file server's A record was changed from `192.168.41.160` to `192.168.41.170`.
-
-However, the Windows 11 client had previously cached the old address.
-
-The authoritative DNS server returned the updated address, while the client's local DNS cache continued to contain the previous address.
-
-### Investigation
-
-The following commands were used to compare the authoritative DNS response with the client's cached information:
+From the Windows 11 client, I executed:
 
 ```cmd
 nslookup lab-fileserver.turtle.local 192.168.41.142
+```
+
+**Result:** The DNS server returned `192.168.41.170`.
+
+**Assessment:** Direct DNS resolution was functioning correctly. The authoritative record contained the updated address.
+
+### Investigation 3 — Inspect the Windows DNS client cache
+
+**Objective:** Determine whether the workstation retained an outdated DNS response.
+
+I executed:
+
+```cmd
 ipconfig /displaydns
 ```
 
-**Observed results:**
+The cache still contained:
 
-| Source | Returned IP Address |
-|---|---|
-| DNS Server | 192.168.41.170 |
-| Windows 11 DNS Cache | 192.168.41.160 |
-
-The DNS record's Time to Live (TTL) was configured for one hour, allowing Windows to retain the earlier response until expiration.
-
-### Resolution
-
-The client resolver cache was cleared using:
-
-```cmd
-ipconfig /flushdns
+```text
+Record Name: lab-fileserver.turtle.local
+Record Type: 1
+A (Host) Record: 192.168.41.160
 ```
 
-A new hostname lookup was performed using PowerShell:
+**Result:** The Windows 11 DNS client cache contained the previous address despite the DNS server returning the updated record.
+
+**Assessment:** The discrepancy was associated with locally cached DNS information.
+
+### Investigation 4 — Review DNS TTL behavior
+
+**Objective:** Understand why the workstation retained the previous address.
+
+The A record was configured with a Time to Live (TTL) of one hour.
+
+During an earlier verification exercise, I used PowerShell to resolve the hostname:
 
 ```powershell
 [System.Net.Dns]::GetHostAddresses("lab-fileserver.turtle.local")
 ```
 
-The lookup successfully returned `192.168.41.170`.
-
-### Outcome
-
-The exercise demonstrated how to distinguish between DNS server configuration and client-side caching issues.
-
-It also reinforced the importance of validating DNS changes using both direct DNS queries and Windows' normal hostname-resolution mechanisms.
-
-## 4. External DNS Resolution
-
-The domain controller's DNS server was configured to forward external DNS queries to `192.168.41.2`, the VMware network gateway.
-
-Root hints were also present, with fallback enabled if forwarders became unavailable.
-
-External DNS resolution was verified using:
-
-```powershell
-Resolve-DnsName microsoft.com -Type A -Server 192.168.41.142
-```
-
-The configured forwarder was also tested directly:
-
-```powershell
-Resolve-DnsName microsoft.com -Type A -Server 192.168.41.2
-```
-
-Both queries successfully returned an IPv4 address.
-
-These tests verified external name resolution through the domain controller and confirmed that the configured upstream resolver could answer external DNS queries.
-
-## 5. Active Directory Service Discovery
-
-DNS Service (SRV) records were examined to understand how domain-joined computers discover Active Directory services.
-
-The following records were identified in the Turtle.local DNS zone:
-
-| Service | Protocol | Port |
-|---|---|---|
-| LDAP | TCP | 389 |
-| Kerberos | TCP | 88 |
-| Global Catalog | TCP | 3268 |
-| Kerberos Password Change | TCP | 464 |
-
-The LDAP service record was tested from TestComp01 using:
+I then inspected the cache using:
 
 ```cmd
-nslookup -type=SRV _ldap._tcp.turtle.local
+ipconfig /displaydns
 ```
 
-The query successfully identified the domain controller as the advertised LDAP service provider.
+The record appeared with a remaining TTL of 3,572 seconds, slightly below its original 3,600-second lifetime.
 
-This demonstrated the role of DNS SRV records in Active Directory domain controller discovery.
+This demonstrated that the Windows DNS client retained the response and counted down its remaining cache lifetime.
 
-## 6. DNS and SMB Integration
+**Assessment:** The stale entry remained available because its cache lifetime had not yet expired.
 
-The final exercise examined how DNS supports access to file-sharing services in an Active Directory environment.
+## 5. Root Cause Analysis
 
-The domain controller hosted an existing SMB share:
+The root cause was an **unexpired DNS A record stored in the Windows 11 client resolver cache**.
 
-**Share Name:** `Shared Folder`
+The authoritative DNS record had been updated, but the workstation retained the earlier response in accordance with its TTL.
 
-**Local Path:** `C:\Shared Folder`
+This explains why:
 
-Share-level permissions were inspected using:
+- DNS Manager displayed the new IP address.
+- Direct `nslookup` queries returned the new address.
+- `ipconfig /displaydns` continued showing the old address.
+- Clearing the cache allowed the client to obtain the updated record.
+
+The discrepancy was caused by expected DNS caching behavior rather than an incorrectly configured authoritative DNS record.
+
+## 6. Resolution
+
+The following steps were performed on TestComp01:
+
+1. Confirmed that the authoritative DNS server returned `192.168.41.170`.
+2. Verified that the local resolver cache still contained `192.168.41.160`.
+3. Cleared the Windows DNS resolver cache.
+4. Performed a new hostname lookup.
+5. Confirmed that the updated address was returned.
+
+**Cache-clearing command:**
+
+```cmd
+ipconfig /flushdns
+```
+
+**Verification command:**
 
 ```powershell
-Get-SmbShareAccess -Name "Shared Folder"
+[System.Net.Dns]::GetHostAddresses("lab-fileserver.turtle.local") |
+    Select-Object IPAddressToString
 ```
 
-The configuration granted Full access to the built-in Administrators group and Change access to Domain Users, with NTFS permissions providing additional access control.
-
-### DNS-Based File Share Access
-
-SMB connectivity was verified from TestComp01 using both the server's short hostname and fully qualified domain name:
+**Result:**
 
 ```text
-\\WIN-GM5BIN9RD76\Shared Folder
-\\WIN-GM5BIN9RD76.turtle.local\Shared Folder
+IPAddressToString
+-----------------
+192.168.41.170
 ```
 
-Both paths successfully opened the existing file share.
+**Outcome:** The Windows client successfully resolved the hostname to the current DNS address.
 
-### Kerberos Authentication Verification
+## 7. Lessons Learned
 
-The domain controller's registered computer names and Service Principal Names (SPNs) were inspected using:
+**DNS resolution and DNS caching are separate considerations.**
 
-```cmd
-netdom computername WIN-GM5BIN9RD76 /enumerate:ALLNAMES
-setspn -L WIN-GM5BIN9RD76
-```
+An authoritative DNS server can contain the correct record while a client continues using previously cached information.
 
-After accessing the SMB share, Kerberos tickets were inspected on TestComp01:
+**TTL influences how quickly DNS changes become visible.**
 
-```cmd
-klist
-```
+Longer TTL values reduce repeated DNS queries but can cause old information to remain cached after a record changes.
 
-A CIFS service ticket was identified for:
+**Different diagnostic tools can reveal different information.**
 
-`cifs/WIN-GM5BIN9RD76.turtle.local`
+`nslookup` typically queries the DNS server directly, whereas `ipconfig /displaydns` displays locally cached resolver information.
 
-The ticket used AES-256 encryption, providing evidence that the client obtained a Kerberos service ticket for the SMB service.
+**Troubleshooting should isolate the source of a discrepancy.**
 
-### Configuration Considerations
+Comparing the authoritative DNS response with the local cache helped determine that the problem was client-side rather than an error in the server's DNS configuration.
 
-A custom SMB hostname was considered but not implemented on the domain controller.
+**Corrective actions should be verified.**
 
-Because the server also hosted Active Directory Domain Services, modifying its alternate computer names or authentication configuration was considered unnecessary for this exercise.
+Clearing the cache was followed by a new hostname lookup to confirm that Windows obtained the updated information.
 
-The actual file service was therefore tested using the domain controller's existing fully qualified hostname.
+## 8. Preventive Measures and Future Improvements
 
-## Key Skills Demonstrated
+For future DNS-related changes, I plan to:
 
-- Windows Server 2022 DNS administration
-- Active Directory-integrated DNS zone management
-- Forward and reverse DNS configuration
-- A, PTR, CNAME, and SRV record management
-- Secure dynamic DNS updates
-- DNS troubleshooting with nslookup and PowerShell
-- DNS client caching and TTL behavior
-- DNS forwarding and external name resolution
-- SMB share connectivity and permissions
-- Kerberos ticket and SPN inspection
+- Review TTL values before planned server migrations.
+- Consider temporarily lowering TTLs ahead of planned DNS record changes when appropriate.
+- Verify authoritative DNS records before clearing client caches.
+- Use both direct DNS queries and Windows resolver tests when troubleshooting.
+- Allow sufficient time for cached responses to expire when coordinating infrastructure changes.
+- Document DNS modifications and their expected effects.
 
-## Conclusion
+## 9. Conclusion
 
-This project provided hands-on experience administering DNS in a Windows Server 2022 Active Directory environment.
+This controlled exercise demonstrated how DNS caching can cause a client to retain an outdated IP address after the authoritative DNS record has been modified.
 
-Beyond configuring DNS records, the exercises demonstrated how DNS interacts with domain controller discovery, client name resolution, file-sharing services, and Kerberos authentication.
+By comparing direct DNS queries with locally cached records, I isolated the discrepancy to the Windows DNS client cache.
 
-The stale DNS cache scenario also provided practical troubleshooting experience, including identifying discrepancies, isolating their cause, applying a corrective action, and verifying the result.
+Clearing the cache and performing a new hostname lookup resolved the issue.
 
-Future lab work will expand into Active Directory Sites and Services, domain controller replication, and additional Windows Server infrastructure administration.
+The exercise strengthened my understanding of DNS TTL behavior, Windows name resolution, and structured network troubleshooting.
 
+---
+
+**Skills Demonstrated:** Windows Server DNS · Active Directory · DNS Caching · TTL Analysis · nslookup · PowerShell · Root Cause Analysis · Network Troubleshooting
