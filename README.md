@@ -69,6 +69,26 @@ This allows permissions to be managed through group membership rather than indiv
 - Configured notification thresholds
 - Tested file-screening restrictions
 
+### DNS Configuration and Administration
+- Configured and verified forward and reverse DNS resolution
+- Created and managed DNS resource records
+- Investigated DNS caching and TTL behavior
+- Verified DNS forwarders and external name resolution
+- Examined Active Directory service discovery
+- Investigated DNS, SMB, and Kerberos integration
+
+[DNS Configuration and Administration Documentation](dns/README.md)
+
+### Active Directory Sites and Services
+- Configured a headquarters site within Active Directory
+- Created and associated an IPv4 subnet with the site
+- Verified domain controller and client site membership
+- Validated site-aware domain controller discovery
+- Performed regression testing of existing domain resources
+
+[Active Directory Sites and Services Documentation](sites-and-services/README.md)
+
+
 ## Troubleshooting and Lessons Learned
 
 During the development of this lab, several issues required investigation:
