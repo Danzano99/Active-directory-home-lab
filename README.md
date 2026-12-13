@@ -46,28 +46,35 @@ This allows permissions to be managed through group membership rather than indiv
 
 ## Implemented Features
 
-### Active Directory
+### Active Directory Domain Services
+- Deployed a Windows Server 2022 domain controller
+- Established an Active Directory domain
+- Joined a Windows 11 Enterprise workstation to the domain
 - Created regional and departmental organizational units
 - Created domain user and computer accounts
 - Configured Global and Domain Local security groups
 - Implemented nested group membership
 
 ### Group Policy
-- Configured a desktop wallpaper policy
+- Configured a centralized desktop wallpaper policy
 - Deployed a mapped network drive
-- Tested Control Panel restrictions
+- Implemented and tested Control Panel restrictions
 - Configured removable-storage restrictions for testing
+- Verified policy application across different user accounts
+- Configured administrative exclusions from restrictive policies
 
 ### File Sharing and Permissions
-- Created an SMB network share
-- Configured Share and NTFS permissions
+- Created and configured an SMB network share
+- Configured share and NTFS permissions
+- Implemented group-based access control
 - Implemented department-specific folder access
 - Tested authorized and unauthorized access using different employee accounts
 
-### File Server Resource Manager
-- Created file storage quotas
-- Configured notification thresholds
-- Tested file-screening restrictions
+### File Server Resource Manager (FSRM)
+- Created and configured file storage quotas
+- Configured quota notification thresholds
+- Implemented and tested file-screening restrictions
+- Investigated quota management and file-screening issues
 
 ### DNS Configuration and Administration
 - Configured and verified forward and reverse DNS resolution
@@ -88,21 +95,61 @@ This allows permissions to be managed through group membership rather than indiv
 
 [Active Directory Sites and Services Documentation](sites-and-services/README.md)
 
+### DHCP Server Configuration and Administration
+- Installed and authorized a Windows Server DHCP service within Active Directory
+- Created and activated an IPv4 scope
+- Configured DHCP address pools, lease durations, and scope options
+- Transitioned a domain workstation from static to dynamic network configuration
+- Verified DHCP address assignment and monitored active leases
+- Disabled VMware DHCP on the lab network to prevent competing DHCP services
+- Identified and resolved unintended DHCP participation by the physical host
+- Validated DNS resolution, gateway connectivity, and existing domain services
+
+[DHCP Server Configuration and Administration Documentation](dhcp/README.md)
 
 ## Troubleshooting and Lessons Learned
 
-During the development of this lab, several issues required investigation:
+During the development of this lab, several infrastructure and configuration issues required investigation, troubleshooting, and corrective action.
 
-**Group Policy Administrative Lockout** — Investigated a restrictive Group Policy that unintentionally affected the Domain Administrator account.
+### 001 — FSRM File Screening
 
-**Network Drive Mapping** — Troubleshot a network drive that appeared connected through Command Prompt but was not accessible in File Explorer.
+Identified a file-screening rule that prevented an administrator from restoring a JPG file to a shared folder despite having sufficient NTFS permissions.
 
-**FSRM Management Console Failure** — Investigated errors involving the FSRM MMC snap-in and PowerShell quota enumeration.
+[View Troubleshooting Report](troubleshooting/001-fsrm-file-screening.md)
 
-**FSRM File Screening** — Identified a file-screening rule that prevented an administrator from restoring a JPG to a shared folder despite sufficient NTFS permissions.
-[FSRM File Screening Troubleshooting](troubleshooting/fsrm-file-screening.md)
+### 002 — Group Policy Administrative Lockout
 
-Detailed troubleshooting reports will be added as separate Markdown documents.
+Investigated a restrictive Group Policy that unintentionally affected the Domain Administrator account. Corrected the policy scope to restore administrative access while maintaining restrictions for intended users.
+
+[View Troubleshooting Report](troubleshooting/002-gpo-administrator-lockout.md)
+
+### 003 — Network Drive Mapping
+
+Troubleshot a network drive that appeared connected through Command Prompt but was not accessible through File Explorer. Investigated the drive mapping configuration and verified successful access following remediation.
+
+[View Troubleshooting Report](troubleshooting/003-network-drive-mapping.md)
+
+### 004 — FSRM Management Console Failure
+
+Investigated errors involving the FSRM management console, quota configuration, and PowerShell quota enumeration.
+
+[View Troubleshooting Report](troubleshooting/004-fsrm-management-failure.md)
+
+### 005 — DNS Cache Troubleshooting
+
+Investigated DNS caching and its effect on name-resolution behavior, reinforcing the importance of distinguishing cached information from current DNS resource records.
+
+[View Troubleshooting Report](troubleshooting/005-dns-cache-troubleshooting.md)
+
+### 006 — Unexpected DHCP Lease
+
+Investigated an unexpected DHCP client and identified the physical host's VMware virtual network adapter as the source. Removed unnecessary direct host network connectivity while preserving DHCP functionality, NAT, and existing domain services.
+
+[View Troubleshooting Report](troubleshooting/006-unexpected-dhcp-lease.md)
+
+---
+
+Detailed troubleshooting reports are maintained within the [troubleshooting directory](troubleshooting/). These reports document observed behavior, investigation procedures, root causes, corrective actions, and verification where applicable.
 
 ## Future Development
 
