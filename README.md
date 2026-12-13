@@ -153,7 +153,22 @@ Detailed troubleshooting reports are maintained within the [troubleshooting dire
 
 ## Future Development
 
-Planned exercises include Windows security auditing, additional Group Policy configurations, user lifecycle management, permission-change investigations, and Windows Event Log analysis.
+The long-term objective of this project is to develop a functional simulated enterprise environment that supports both IT infrastructure administration and cybersecurity operations.
+
+Planned areas of development include:
+
+- Windows security auditing and event logging
+- Advanced Group Policy administration
+- User and computer account lifecycle management
+- Additional servers and workstations
+- Enterprise network segmentation
+- System and service hardening
+- Centralized log collection and monitoring
+- Security Information and Event Management (SIEM) integration
+- Controlled attack simulations within an appropriately isolated environment
+- Threat detection and incident response exercises
+
+Future implementations will continue to follow a structured approach involving configuration, validation, troubleshooting, and technical documentation.
 
 ## Disclaimer
 
